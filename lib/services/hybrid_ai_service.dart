@@ -60,6 +60,7 @@ class AiBatchCancelledException implements Exception {
 /// 3. Offline on Pixel 6a (or fallback) -> On-Device ML Kit Vision + Multilingual OCR + visual distance scale
 class HybridAiService extends ChangeNotifier {
   static const Duration _cloudRequestTimeout = Duration(seconds: 30);
+  static const Duration _customAiRequestTimeout = Duration(seconds: 120);
   static const Duration _highDemandCooldown = Duration(minutes: 5);
   static const Duration _quotaExceededCooldown = Duration(hours: 6);
 
@@ -2279,7 +2280,8 @@ Instructions:
     final baseUrl = prefs.customAiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final apiKey = prefs.customAiApiKey.trim();
     final modelId = prefs.customAiModel.trim();
-    if (baseUrl.isEmpty || apiKey.isEmpty) {
+
+    if (baseUrl.isEmpty) {
       throw StateError('Custom AI base URL and API key are required.');
     }
 
@@ -2290,9 +2292,13 @@ Instructions:
     final isLoopback = uri.host == 'localhost' ||
         uri.host == '127.0.0.1' ||
         uri.host == '::1';
-    if (uri.scheme != 'https' && !(uri.scheme == 'http' && isLoopback)) {
+    final isPrivateLan = RegExp(
+      r'^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.)',
+    ).hasMatch(uri.host);
+    if (uri.scheme != 'https' &&
+        !(uri.scheme == 'http' && (isLoopback || isPrivateLan))) {
       throw StateError(
-        'Custom AI base URL must use https:// (http:// is only allowed for localhost/127.0.0.1).',
+        'Custom AI base URL must use https:// (http:// is only allowed for localhost or private LAN IPs).',
       );
     }
     final content = <Map<String, dynamic>>[
@@ -2346,7 +2352,7 @@ Instructions:
               },
               body: bodyJson,
             )
-            .timeout(_cloudRequestTimeout);
+            .timeout(_customAiRequestTimeout);
 
         final bodyText = utf8.decode(resp.bodyBytes, allowMalformed: true);
         if (resp.statusCode < 200 || resp.statusCode >= 300) {

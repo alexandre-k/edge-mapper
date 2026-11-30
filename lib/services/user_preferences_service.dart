@@ -282,8 +282,7 @@ class UserPreferencesService extends ChangeNotifier {
   String get customAiBaseUrl => _customAiBaseUrl;
   String get customAiApiKey => _customAiApiKey;
   String get customAiModel => _customAiModel;
-  bool get hasCustomAiConfig =>
-      _customAiApiKey.trim().isNotEmpty && _customAiBaseUrl.trim().isNotEmpty;
+  bool get hasCustomAiConfig => _customAiBaseUrl.trim().isNotEmpty;
 
   List<String> get confidentLanguages => List.unmodifiable(_confidentLanguages);
   /// The user's MAIN specified language (primary language for OSM tags & AI output).
