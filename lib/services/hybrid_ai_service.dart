@@ -2322,7 +2322,11 @@ Instructions:
 
     final bodyJson = jsonEncode({
       'model': modelId,
-      'response_format': {'type': 'json_object'},
+      'response_format': {'type': 'json_schema'},
+      'temperature': 0.1,
+      'max_tokens': 2048,
+      'reasoning_budget': 0,
+      'chat_template_kwargs': {'enable_thinking': false},
       'messages': [
         {'role': 'user', 'content': content},
       ],
@@ -2354,15 +2358,23 @@ Instructions:
             )
             .timeout(_customAiRequestTimeout);
 
-        final bodyText = utf8.decode(resp.bodyBytes, allowMalformed: true);
-        if (resp.statusCode < 200 || resp.statusCode >= 300) {
-          throw Exception('Custom AI error (${resp.statusCode}): $bodyText');
+        final rawBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
+        if (resp.statusCode != 200) {
+          throw StateError('Local AI HTTP ${resp.statusCode}: $rawBody');
         }
 
-        final decoded = jsonDecode(bodyText) as Map<String, dynamic>;
-        final choices = decoded['choices'] as List? ?? const [];
-        final text = choices.isNotEmpty
-            ? (choices.first['message']?['content']?.toString() ?? '')
+        final decoded = jsonDecode(rawBody);
+        final choices = decoded is Map ? decoded['choices'] : null;
+        final firstChoice = (choices is List && choices.isNotEmpty) ? choices.first : null;
+
+        if (firstChoice is Map && firstChoice['finish_reason'] == 'length') {
+          throw StateError(
+            'Model output truncated at max_tokens: ${firstChoice['message']?['content']}',
+          );
+        }
+
+        final text = (firstChoice is Map && firstChoice['message'] is Map)
+            ? (firstChoice['message']['content']?.toString() ?? '')
             : '';
         if (text.trim().isEmpty) {
           throw Exception('Custom AI returned empty response.');
